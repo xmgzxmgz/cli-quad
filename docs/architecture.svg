@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" width="1200" height="520">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b0e16"/><stop offset="1" stop-color="#111726"/>
+    </linearGradient>
+    <linearGradient id="g1" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6ef0be"/><stop offset="1" stop-color="#5ad2ff"/>
+    </linearGradient>
+    <linearGradient id="g2" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#14b68a"/><stop offset="1" stop-color="#96fad2"/>
+    </linearGradient>
+    <linearGradient id="g3" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#e17c58"/><stop offset="1" stop-color="#ffc89f"/>
+    </linearGradient>
+    <linearGradient id="g4" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#6084ff"/><stop offset="1" stop-color="#aa78ff"/>
+    </linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#5f7ea8"/>
+    </marker>
+    <style>
+      .t{font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Helvetica Neue',Arial,sans-serif;fill:#e8eef8}
+      .sub{fill:#8fa2bf;font-size:13px}
+      .lbl{fill:#cfe0f5;font-size:14px;font-weight:600}
+      .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;fill:#9fc3e8}
+      .box{fill:#111827;stroke:#26344a;stroke-width:1.5;rx:14}
+    </style>
+  </defs>
+  <rect width="1200" height="520" rx="18" fill="url(#bg)"/>
+  <g opacity="0.25" stroke="#1d2b40" stroke-width="1">
+    <path d="M0 130H1200M0 260H1200M0 390H1200M300 0V520M600 0V520M900 0V520"/>
+  </g>
+  <text x="48" y="58" class="t" font-size="26" font-weight="700">CLI Quad · Launch Pipeline</text>
+  <text x="48" y="84" class="sub">Dock icon → fullscreen Terminal → tmux 2×2 → branded boot animation → seamless attach</text>
+
+  <!-- step 1 -->
+  <g transform="translate(48,120)">
+    <rect class="box" width="246" height="150"/>
+    <text x="20" y="34" class="lbl">① Dock launcher</text>
+    <text x="20" y="60" class="sub">CLI Quad.app · launcher</text>
+    <text x="20" y="84" class="mono">open -a Terminal \</text>
+    <text x="20" y="102" class="mono">  cb2-fullscreen.command</text>
+    <text x="20" y="126" class="sub">⌃⌘F → fullscreen (auto)</text>
+  </g>
+  <path d="M300 195 H330" stroke="#5f7ea8" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- step 2 -->
+  <g transform="translate(336,120)">
+    <rect class="box" width="270" height="150"/>
+    <text x="20" y="34" class="lbl">② tmux session (real size)</text>
+    <text x="20" y="60" class="sub">tmux new-session -x cols -y rows</text>
+    <text x="20" y="84" class="mono">tiled layout · status off</text>
+    <text x="20" y="106" class="mono">CB2_MIDX / CB2_MIDY ← pane border</text>
+    <text x="20" y="130" class="sub">exact border match (odd / even sizes)</text>
+  </g>
+  <path d="M612 195 H642" stroke="#5f7ea8" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- step 3 -->
+  <g transform="translate(648,120)">
+    <rect class="box" width="270" height="150"/>
+    <text x="20" y="34" class="lbl">③ staggered CLI boot</text>
+    <rect x="20" y="52" width="230" height="18" rx="6" fill="#14231f"/><text x="28" y="65" class="mono">codebuddy ━━━━━ (slowest, first)</text>
+    <rect x="20" y="76" width="230" height="18" rx="6" fill="#14231f"/><text x="28" y="89" class="mono">pi        ━━</text>
+    <rect x="20" y="100" width="230" height="18" rx="6" fill="#111f2b"/><text x="28" y="113" class="mono">codex     ━</text>
+    <rect x="20" y="124" width="230" height="18" rx="6" fill="#111f2b"/><text x="28" y="137" class="mono">claude    ━</text>
+  </g>
+  <path d="M924 195 H954" stroke="#5f7ea8" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- step 4 -->
+  <g transform="translate(960,120)">
+    <rect class="box" width="192" height="150"/>
+    <text x="18" y="34" class="lbl">④ boot animation</text>
+    <text x="18" y="60" class="sub">120 fps diff render</text>
+    <text x="18" y="84" class="mono">colored Braille logos</text>
+    <text x="18" y="106" class="mono">brand-specific FX</text>
+    <text x="18" y="128" class="sub">waits until all ready</text>
+  </g>
+
+  <!-- bottom grid -->
+  <g transform="translate(48,310)">
+    <rect width="1104" height="172" rx="16" fill="#0e131e" stroke="#223047" stroke-width="1.5"/>
+    <line x1="552" y1="14" x2="552" y2="158" stroke="#31465f" stroke-dasharray="4 4"/>
+    <line x1="16" y1="86" x2="1088" y2="86" stroke="#31465f" stroke-dasharray="4 4"/>
+    <g filter="url(#glow)">
+      <text x="286" y="58" text-anchor="middle" font-family="Menlo,monospace" font-size="26" font-weight="700" fill="url(#g1)">π</text>
+      <text x="826" y="54" text-anchor="middle" font-family="Menlo,monospace" font-size="18" font-weight="700" fill="url(#g2)">◎ codex</text>
+      <text x="286" y="140" text-anchor="middle" font-family="Menlo,monospace" font-size="18" font-weight="700" fill="url(#g3)">✳ claude</text>
+      <text x="826" y="140" text-anchor="middle" font-family="Menlo,monospace" font-size="18" font-weight="700" fill="url(#g4)">◆ codebuddy</text>
+    </g>
+    <text x="286" y="76" text-anchor="middle" class="sub">top-left · pi</text>
+    <text x="826" y="72" text-anchor="middle" class="sub">top-right · codex</text>
+    <text x="286" y="158" text-anchor="middle" class="sub">bottom-left · claude</text>
+    <text x="826" y="158" text-anchor="middle" class="sub">bottom-right · codebuddy</text>
+  </g>
+  <text x="48" y="506" class="mono">final frame = 2×2 borders → exec tmux attach → four CLIs appear together</text>
+</svg>
