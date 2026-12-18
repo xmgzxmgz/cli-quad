@@ -1,0 +1,47 @@
+{
+  "cwd": "~",
+  "session": "cb2",
+  "theme": "default",
+  "animation": true,
+  "fps": 120,
+  "show_titles": false,
+  "stagger": {
+    "mode": "auto",
+    "fallback_delays": {
+      "pi": 0.95,
+      "codex": 1.6,
+      "claude": 1.65,
+      "codebuddy": 0.0
+    }
+  },
+  "panes": [
+    {
+      "key": "pi",
+      "label": "pi",
+      "command": "pi",
+      "cwd": "~",
+      "ready_patterns": ["Press ctrl+o"]
+    },
+    {
+      "key": "codex",
+      "label": "codex",
+      "command": "codex",
+      "cwd": "~",
+      "ready_patterns": ["Ask Codex", "OpenAI Codex"]
+    },
+    {
+      "key": "claude",
+      "label": "claude",
+      "command": "claude",
+      "cwd": "~",
+      "ready_patterns": ["auto mode on", "Claude Code v"]
+    },
+    {
+      "key": "codebuddy",
+      "label": "codebuddy",
+      "command": "codebuddy",
+      "cwd": "~",
+      "ready_patterns": ["CodeBuddy Code v", "hy4flash"]
+    }
+  ]
+}

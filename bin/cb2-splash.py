@@ -11,6 +11,10 @@ import random
 import struct
 import termios
 import threading
+import signal
+import argparse
+import pickle
+import subprocess
 
 if os.environ.get("CB2_NO_ANIM") == "1":
     sys.exit(0)
@@ -22,6 +26,10 @@ SHOW = "\033[?25h"
 CLEAR = "\033[2J\033[H"
 TARGET_FPS = 120
 FRAME_DT = 1.0 / TARGET_FPS
+CACHE_DIR = os.path.expanduser("~/.cache/cli-quad")
+NO_COLOR_FLAG = ("NO_COLOR" in os.environ)
+COLORTERM = os.environ.get("COLORTERM", "").lower()
+TRUE_COLOR = ("truecolor" in COLORTERM or "24bit" in COLORTERM or "direct" in os.environ.get("TERM", "").lower())
 
 THEME = {
     "pi":        {"color": (110, 240, 190), "stops": [(105, 235, 190), (90, 210, 255)],
@@ -41,13 +49,41 @@ def _hex(c):
     return (int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16))
 
 
-try:
-    _raw = json.load(open(os.path.join(HERE, "cb2_badges.json")))
-    BADGES = {}
-    for _k, _rows in _raw.items():
-        BADGES[_k] = [[(cell[0], _hex(cell[1]) if cell[1] else (0, 0, 0)) for cell in row] for row in _rows]
-except Exception:
-    BADGES = {}
+def load_badges(path):
+    """Load braille badge JSON, with a pickle pre-render cache keyed by theme path/mtime/size."""
+    try:
+        st = os.stat(path)
+        key = "badges-%s-%d-%d.pkl" % (abs(hash(os.path.abspath(path))) % 10**10, int(st.st_mtime), st.st_size)
+        cache = os.path.join(CACHE_DIR, key)
+        if os.path.exists(cache):
+            try:
+                return pickle.load(open(cache, "rb"))
+            except Exception:
+                pass
+        raw = json.load(open(path))
+        out = {}
+        for k, rows in raw.items():
+            out[k] = [[(cell[0], _hex(cell[1]) if cell[1] else (0, 0, 0)) for cell in row] for row in rows]
+        try:
+            os.makedirs(CACHE_DIR, exist_ok=True)
+            old = [f for f in os.listdir(CACHE_DIR) if f.startswith("badges-%s-" % (abs(hash(os.path.abspath(path))) % 10**10))]
+            for f in old:
+                try:
+                    os.remove(os.path.join(CACHE_DIR, f))
+                except Exception:
+                    pass
+            pickle.dump(out, open(cache, "wb"))
+        except Exception:
+            pass
+        return out
+    except Exception:
+        return {}
+
+
+BADGES = {}
+
+def log(msg):
+    sys.stderr.write("[cli-quad] %s\n" % msg)
 
 
 def get_size():
@@ -65,20 +101,34 @@ def get_size():
 _col_cache = {}
 
 
-def fg(rgb, s, bold=True):
-    """兼容旧调用：返回带 RESET 的字符串"""
+def rgb_to_256(rgb):
     r, g, b = [max(0, min(255, int(v))) for v in rgb]
-    return "\033[%s38;2;%d;%d;%dm%s%s" % ("1;" if bold else "", r, g, b, s, RESET)
+    if r == g == b:
+        if r < 8:
+            return 16
+        if r > 248:
+            return 231
+        return 232 + round((r - 8) / 247 * 24)
+    return 16 + (round(r / 255 * 5) * 36) + (round(g / 255 * 5) * 6) + round(b / 255 * 5)
 
 
 def col_code(rgb, bold=True):
-    r, g, b = [max(0, min(255, int(v))) for v in rgb]
-    key = (r, g, b, bold)
+    if NO_COLOR_FLAG:
+        return "\033[1m" if bold else ""
+    key = (int(rgb[0]), int(rgb[1]), int(rgb[2]), bool(bold))
     c = _col_cache.get(key)
     if c is None:
-        c = "\033[%s38;2;%d;%d;%dm" % ("1;" if bold else "", r, g, b)
+        r, g, b = [max(0, min(255, v)) for v in key[:3]]
+        if TRUE_COLOR:
+            c = "\033[%s38;2;%d;%d;%dm" % ("1;" if bold else "", r, g, b)
+        else:
+            c = "\033[%s38;5;%dm" % ("1;" if bold else "", rgb_to_256((r, g, b)))
         _col_cache[key] = c
     return c
+
+
+def fg(rgb, s, bold=False):
+    return col_code(rgb, bold) + s + "\033[0m"
 
 
 def lerp(a, b, t):
@@ -320,7 +370,43 @@ def ambient_cells(bd, elapsed, frame):
 
 
 # ---------------- 主流程 ----------------
+def should_animate(args):
+    if args.no_anim or os.environ.get("CB2_NO_ANIM") == "1" or os.environ.get("TERM") == "dumb":
+        return False
+    if os.environ.get("CLI_QUAD_REDUCE_MOTION") == "1":
+        return False
+    if sys.platform == "darwin":
+        try:
+            out = subprocess.run(["defaults", "read", "com.apple.universalaccess", "reduceMotion"],
+                                 capture_output=True, text=True, timeout=1).stdout.strip()
+            if out in ("1", "true", "TRUE"):
+                return False
+        except Exception:
+            pass
+    return True
+
+
 def main():
+    try:
+        os.nice(10)
+    except Exception:
+        pass
+    ap = argparse.ArgumentParser(description="CLI Quad boot animation")
+    ap.add_argument("--no-anim", action="store_true")
+    ap.add_argument("--fps", type=int, default=int(os.environ.get("CB2_FPS", "120")))
+    ap.add_argument("--theme", default=os.environ.get("CLI_QUAD_THEME_FILE", os.path.join(HERE, "cb2_badges.json")))
+    ap.add_argument("--debug", action="store_true")
+    args, _ = ap.parse_known_args()
+
+    if not should_animate(args):
+        sys.stdout.write(SHOW + "\033[0m")
+        return
+
+    global TARGET_FPS, FRAME_DT, BADGES
+    TARGET_FPS = max(30, min(240, args.fps))
+    FRAME_DT = 1.0 / TARGET_FPS
+    BADGES = load_badges(args.theme)
+
     cols, rows = get_size()
     if cols < 80 or rows < 20 or not BADGES:
         sys.stdout.write(CLEAR + SHOW)
@@ -369,9 +455,13 @@ def main():
         time.sleep(0.03)
 
     # 3) 四象限：logo 渐亮 → 品牌名逐字 → 副标题/进度条
+    try:
+        topy = int(os.environ.get("CB2_TOPY", "0"))
+    except Exception:
+        topy = 0
     regions = [
-        (0, 0, midx - 1, midy - 1),
-        (midx + 1, 0, cols - 1, midy - 1),
+        (0, topy, midx - 1, midy - 1),
+        (midx + 1, topy, cols - 1, midy - 1),
         (0, midy + 1, midx - 1, rows - 1),
         (midx + 1, midy + 1, cols - 1, rows - 1),
     ]
@@ -441,14 +531,24 @@ def main():
     # 3.5) 后台线程轮询 tmux 就绪状态（渲染循环不再被 subprocess 拖慢）
     import subprocess
 
+    marker_dir = os.environ.get("CB2_MARKER_DIR", "")
+    marker_keys = [k.strip() for k in os.environ.get("CB2_KEYS", "").split(",") if k.strip()]
+
     def ready_count():
+        # 1) explicit marker files written by cb2-launch.py when each pane becomes ready
+        if marker_dir and marker_keys:
+            n = 0
+            for k in marker_keys:
+                if os.path.exists(os.path.join(marker_dir, k + ".ready")):
+                    n += 1
+            return n
         if os.environ.get("CB2_WAIT_TMUX") != "1":
             return 4
         pats = [
             ["Press ctrl+o"],
             ["Ask Codex", "OpenAI Codex"],
             ["auto mode on", "Claude Code v"],
-            ["CodeBuddy Code v", "hy4flash-free", "hy4flash"],
+            ["CodeBuddy Code v", "hy4flash"],
         ]
         n = 0
         for i, ps in enumerate(pats):
@@ -473,7 +573,7 @@ def main():
                 break
             time.sleep(0.18)
 
-    if os.environ.get("CB2_WAIT_TMUX") == "1":
+    if (marker_dir and marker_keys) or os.environ.get("CB2_WAIT_TMUX") == "1":
         threading.Thread(target=poller, daemon=True).start()
 
     # 4) 120fps 渲染循环（只输出变化区域）
@@ -481,8 +581,9 @@ def main():
     frame = 0
     ready_shown = False
     next_t = t_start
-    bar_last = -100
-    glow_last = -100
+    late_frames = 0
+    frame_time_sum = 0.0
+    frame_time_n = 0
     while True:
         now = time.perf_counter()
         elapsed = now - t_start
@@ -536,8 +637,25 @@ def main():
         dt = next_t - time.perf_counter()
         if dt > 0:
             time.sleep(dt)
+            ft = FRAME_DT - dt
         else:
             next_t = time.perf_counter()
+            ft = FRAME_DT - dt
+            late_frames += 1
+        frame_time_sum += ft
+        frame_time_n += 1
+        # adaptive frame budget: if the terminal can't keep up, drop to 60fps
+        if frame_time_n >= 30:
+            avg_ft = frame_time_sum / frame_time_n
+            if late_frames > 8 and TARGET_FPS > 60:
+                TARGET_FPS = 60
+                FRAME_DT = 1.0 / TARGET_FPS
+                next_t = time.perf_counter()
+                if args.debug:
+                    log("adaptive fps -> 60 (avg frame %.1fms, late %d/30)" % (avg_ft * 1000, late_frames))
+            frame_time_sum = 0.0
+            frame_time_n = 0
+            late_frames = 0
 
     state["stop"] = True
     elapsed_total = time.perf_counter() - t_start
@@ -555,13 +673,18 @@ def main():
     wb.write(("".join(seg) + RESET).encode())
     wb.flush()
 
-    if os.environ.get("CB2_FPS_LOG"):
-        try:
-            eff = frame / elapsed_total if elapsed_total > 0 else 0
-            open(os.environ["CB2_FPS_LOG"], "w").write(
-                "frames=%d elapsed=%.2f fps=%.1f\n" % (frame, elapsed_total, eff))
-        except Exception:
-            pass
+    fps_out = os.environ.get("CB2_FPS_LOG", "")
+    if args.debug or fps_out:
+        eff = frame / elapsed_total if elapsed_total > 0 else 0
+        text = "frames=%d elapsed=%.2f fps=%.1f target=%d color=%s\n" % (
+            frame, elapsed_total, eff, TARGET_FPS, "truecolor" if TRUE_COLOR else ("none" if NO_COLOR_FLAG else "256"))
+        if args.debug:
+            sys.stderr.write("[cli-quad] " + text)
+        if fps_out:
+            try:
+                open(fps_out, "w").write(text)
+            except Exception:
+                pass
 
     time.sleep(0.1)
 
@@ -594,4 +717,30 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # Behave like a well-mannered CLI when the pty goes away: never let the
+    # interpreter print "Exception ignored on flushing sys.stdout" at shutdown.
+    try:
+        signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    except Exception:
+        pass
+    code = 0
+    try:
+        main()
+    except (BrokenPipeError, OSError):
+        pass
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        code = 1
+    try:
+        sys.stdout.flush()
+    except Exception:
+        pass
+    # Hard-exit on success so atexit never re-flushes a dead pty buffer.
+    if code == 0:
+        try:
+            sys.stderr.flush()
+        except Exception:
+            pass
+        os._exit(0)
+    sys.exit(code)

@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: |
+          brew list tmux >/dev/null 2>&1 || brew install tmux
+          brew list shellcheck >/dev/null 2>&1 || brew install shellcheck
+      - name: Shellcheck
+        run: |
+          shellcheck -S error install.sh uninstall.sh bin/cb2-fullscreen.command bin/cb2-restart-pane.sh
+      - name: Python syntax
+        run: |
+          python3 -m py_compile bin/cb2-launch.py bin/cb2-splash.py tests/test_cli_quad.py
+      - name: Unit / smoke tests
+        run: |
+          python3 -m unittest discover -s tests -v
+      - name: Launcher dry-run
+        run: |
+          python3 bin/cb2-launch.py --dry-run > /tmp/plan.json
+          python3 -c "import json; p=json.load(open('/tmp/plan.json')); assert len(p['panes'])==4"
