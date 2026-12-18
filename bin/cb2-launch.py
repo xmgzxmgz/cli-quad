@@ -73,8 +73,9 @@ def try_fullscreen(backend="terminal"):
     app = {"terminal": "Terminal", "iterm2": "iTerm2"}.get(backend, "Terminal")
     # 1) Accessibility: send Ctrl+Cmd+F
     try:
+        # Give Terminal time to create its window (it may still be launching).
         r = osa('tell application "%s" to activate\n'
-                'delay 0.3\n'
+                'delay 0.8\n'
                 'tell application "System Events" to tell process "%s" to keystroke "f" using {control down, command down}'
                 % (app, app))
         if r.returncode == 0:
@@ -92,7 +93,10 @@ def try_fullscreen(backend="terminal"):
             capture_output=True, text=True, timeout=6).stdout.strip().split(",")
         if len(geo) == 4:
             x, t, x2, y2 = [int(float(v)) for v in geo]
-            r = osa('tell application "%s" to set bounds of front window to {%d, %d, %d, %d}' % (app, x, t, x2, y2))
+            r = osa('tell application "%s" to activate\n'
+                    'delay 0.3\n'
+                    'tell application "%s" to set bounds of front window to {%d, %d, %d, %d}'
+                    % (app, app, x, t, x2, y2))
             if r.returncode == 0:
                 return True, "window-bounds"
     except Exception as e:
@@ -101,6 +105,8 @@ def try_fullscreen(backend="terminal"):
 
 
 def wait_fullscreen(cols0, rows0, timeout=4.0):
+    """Wait until the terminal grows beyond the pre-fullscreen size (or reaches
+    at least 120x30 and is larger than before). Returns the current size."""
     t0 = time.time()
     while time.time() - t0 < timeout:
         c, r = term_size()
@@ -253,14 +259,20 @@ def main():
 
     cols0, rows0 = term_size()
     fs_note = "skipped"
+    cols, rows = cols0, rows0
     if not args.no_fullscreen:
-        try:
-            ok, fs_note = try_fullscreen(os.environ.get("CLI_QUAD_BACKEND", "terminal"))
-        except Exception as e:
-            ok, fs_note = False, str(e)
-        cols, rows = wait_fullscreen(cols0, rows0)
-    else:
-        cols, rows = cols0, rows0
+        backend = os.environ.get("CLI_QUAD_BACKEND", "terminal")
+        # The shortcut can be missed if Terminal is still opening its window,
+        # so retry once when the terminal didn't actually grow.
+        for _attempt in range(2):
+            try:
+                ok, fs_note = try_fullscreen(backend)
+            except Exception as e:
+                ok, fs_note = False, str(e)
+            cols, rows = wait_fullscreen(cols0, rows0, timeout=1.8)
+            if rows > rows0 or cols > cols0:
+                break
+            time.sleep(0.4)
     log("fullscreen: %s (%dx%d)" % (fs_note, cols, rows))
 
     # find theme file: ~/.config/cli-quad/themes/<name>.json > <repo>/bin/themes/<name>.json > default
